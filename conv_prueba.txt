@@ -1,0 +1,199 @@
+Yo:
+Perfecto ahora si pasemos a confeccionar las pruebas de unidad usando JUnit.  esto es lo que se tiene actualmente : package es.upm.grise.profundizacion.file;
+
+import org.junit.jupiter.api.Test;
+
+public class FileTest {
+	
+	@Test
+    public void smokeTest() {}
+
+}  .Hagamos las pruebas necesarias y de forma perfecta porfavor, y guiame el proceso completo para ver si todo funciona y si esta listo para dar por finalizado el trabajo 
+Thought for 30s
+
+ChatGPT:
+
+Listo. Vamos a dejar tu FileTest con un set de pruebas JUnit 5 completo, verificando:
+
+Constructor: content no null y vacío
+
+addProperty:
+
+agrega (append) correctamente
+
+lanza InvalidContentException si newcontent == null
+
+lanza WrongFileTypeException si type == IMAGE
+
+getCRC32:
+
+devuelve 0 si content está vacío
+
+cuando hay contenido: retorna el CRC que entrega FileUtils
+
+y además verificamos que el byte[] generado sea el correcto (MSB, LSB por cada char)
+
+Como File crea internamente su FileUtils (privado y final), en tests usamos reflection para inyectar un FileUtils “grabador” que captura el byte[] recibido. Esto es normal en prácticas cuando el diseño no expone inyección.
+
+1) Reemplaza tu FileTest.java por este (completo)
+
+📍 Ruta: src/test/java/es/upm/grise/profundizacion/file/FileTest.java
+
+package es.upm.grise.profundizacion.file;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.lang.reflect.Field;
+import java.util.List;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+public class FileTest {
+
+    // --- Helper: FileUtils que captura el byte[] que recibe ---
+    static class RecordingFileUtils extends FileUtils {
+        byte[] lastBytes;
+
+        @Override
+        long calculateCRC32(byte[] bytes) {
+            this.lastBytes = bytes;
+            return super.calculateCRC32(bytes);
+        }
+    }
+
+    // --- Helper: inyectar FileUtils en File vía reflection ---
+    private static void injectFileUtils(File file, FileUtils utils) {
+        try {
+            Field f = File.class.getDeclaredField("fileUtils");
+            f.setAccessible(true);
+            f.set(file, utils);
+        } catch (Exception e) {
+            throw new RuntimeException("Could not inject FileUtils via reflection", e);
+        }
+    }
+
+    @Test
+    @DisplayName("Constructor: content debe iniciar vacío y no null")
+    public void constructor_initializesContent() {
+        File file = new File();
+
+        List<Character> content = file.getContent();
+        assertNotNull(content, "content must not be null");
+        assertTrue(content.isEmpty(), "content must start empty");
+    }
+
+    @Test
+    @DisplayName("addProperty: debe hacer append del contenido")
+    public void addProperty_appendsContent() {
+        File file = new File();
+        file.setType(FileType.PROPERTY);
+
+        file.addProperty("A=B".toCharArray());
+        file.addProperty("C=D".toCharArray());
+
+        // content debe ser "A=BC=D"
+        StringBuilder sb = new StringBuilder();
+        for (Character ch : file.getContent()) sb.append(ch);
+
+        assertEquals("A=BC=D", sb.toString());
+    }
+
+    @Test
+    @DisplayName("addProperty: si newcontent es null lanza InvalidContentException")
+    public void addProperty_null_throwsInvalidContentException() {
+        File file = new File();
+        file.setType(FileType.PROPERTY);
+
+        assertThrows(InvalidContentException.class, () -> file.addProperty(null));
+    }
+
+    @Test
+    @DisplayName("addProperty: si el tipo es IMAGE lanza WrongFileTypeException")
+    public void addProperty_imageType_throwsWrongFileTypeException() {
+        File file = new File();
+        file.setType(FileType.IMAGE);
+
+        assertThrows(WrongFileTypeException.class, () -> file.addProperty("X=Y".toCharArray()));
+    }
+
+    @Test
+    @DisplayName("getCRC32: si content está vacío devuelve 0")
+    public void getCRC32_empty_returnsZero() {
+        File file = new File();
+        file.setType(FileType.PROPERTY);
+
+        assertEquals(0L, file.getCRC32());
+    }
+
+    @Test
+    @DisplayName("getCRC32: con contenido retorna lo que calcula FileUtils y convierte chars a bytes (MSB, LSB)")
+    public void getCRC32_withContent_usesFileUtilsAndConvertsBytesCorrectly() {
+        File file = new File();
+        file.setType(FileType.PROPERTY);
+
+        // Inyectamos util que graba bytes
+        RecordingFileUtils utils = new RecordingFileUtils();
+        utils.setCRC(123456L); // valor simulado que debe devolver calculateCRC32
+        injectFileUtils(file, utils);
+
+        // contenido: "A" => char 0x0041 => bytes [0x00, 0x41]
+        file.addProperty("A".toCharArray());
+
+        long crc = file.getCRC32();
+        assertEquals(123456L, crc, "getCRC32 must return the value from FileUtils.calculateCRC32");
+
+        assertNotNull(utils.lastBytes, "FileUtils must receive a byte[]");
+        assertArrayEquals(new byte[] { 0x00, 0x41 }, utils.lastBytes,
+                "Each char must be converted to 2 bytes: MSB then LSB");
+    }
+
+    @Test
+    @DisplayName("getCRC32: con dos chars genera byte[] de tamaño 4 (2 bytes por char)")
+    public void getCRC32_twoChars_byteArraySizeIsDouble() {
+        File file = new File();
+        file.setType(FileType.PROPERTY);
+
+        RecordingFileUtils utils = new RecordingFileUtils();
+        utils.setCRC(99L);
+        injectFileUtils(file, utils);
+
+        file.addProperty("Hi".toCharArray()); // 2 chars
+
+        long crc = file.getCRC32();
+        assertEquals(99L, crc);
+
+        assertNotNull(utils.lastBytes);
+        assertEquals(4, utils.lastBytes.length, "byte[] length must be 2 * number_of_chars");
+    }
+}
+
+2) Cómo ejecutar y verificar que TODO está bien
+A) En tu IDE (IntelliJ / Eclipse)
+
+Abre FileTest.java
+
+Click derecho → Run 'FileTest'
+
+Debe salir todo verde ✅ (7 tests)
+
+B) En consola (si usas Maven)
+
+En la raíz del proyecto:
+
+mvn test
+
+C) Si usas Gradle
+./gradlew test
+
+3) ¿Cuándo puedo decir “trabajo finalizado”?
+
+Cuando:
+
+✅ Todos los tests pasan (verde)
+✅ No hay warnings raros de compilación
+✅ Tu src/main no fue “hackeado” para testear (solo tests usan reflection)
+
+Si los tests pasan, puedes entregar con confianza.
+
+Si al correr te falla solo el test de inyección por reflection, dime el error exacto (stacktrace) y lo ajusto según tu versión de Java / configuración del runner.
