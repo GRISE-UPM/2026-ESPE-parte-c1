@@ -8,8 +8,6 @@ LLM: El archivo `FileTest.java` contiene una prueba básica sin implementación.
 
 LLM: He agregado pruebas unitarias para los métodos `addProperty` y `getCRC32` en el archivo `FileTest.java`. Estas pruebas verifican el comportamiento esperado y las excepciones. Si necesitas algo más, avísame.
 
-Usuario: has correr los test
-
 LLM: Se ejecutaron las pruebas y 5 de ellas pasaron, pero 2 fallaron. Aquí está el detalle del fallo más relevante:
 
 ### Prueba fallida: `testGetCRC32WithContent`
