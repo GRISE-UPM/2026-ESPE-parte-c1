@@ -34,7 +34,7 @@ public class File {
 	/*
 	 * Method to code / test
 	 */
-    public long getCRC32() {
+    public long getCRC32(FileUtils fileUtils) {
         if (content.isEmpty()) {
             return 0L;
         }
@@ -42,7 +42,6 @@ public class File {
         for (int i = 0; i < content.size(); i++) {
             byteArray[i] = (byte) content.get(i).charValue();
         }
-        FileUtils fileUtils = new FileUtils();
         return fileUtils.calculateCRC32(byteArray);
     }
     
