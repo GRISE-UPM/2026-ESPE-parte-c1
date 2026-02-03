@@ -1,0 +1,190 @@
+Jordy:"bien ahora vamos con las pruebas, te enviare el archivo pom.xml para que comprendas el entorno de pruebas.
+Ademas la pequeña base del codigo:"package es.upm.grise.profundizacion.file;
+
+import org.junit.jupiter.api.Test;
+
+public class FileTest {
+    
+    @Test
+    public void smokeTest() {}
+
+}
+""
+
+LLM:"Entendido. He analizado el archivo `pom.xml` y veo que dispones de **JUnit 5** (`junit-jupiter-api` v5.13.4) y **Mockito** (`mockito-core` v5.19.0). Esto es ideal, ya que nos permitirá probar la clase `File` de forma aislada, simulando ("mockeando") el comportamiento de la clase `FileUtils`.
+
+Aquí tienes el código completo para `FileTest.java`. He cubierto todos los casos especificados en los requisitos.
+
+### Archivo: `FileTest.java`
+
+Copia y reemplaza el contenido en `src/test/java/es/upm/grise/profundizacion/file/FileTest.java`:
+
+```java
+package es.upm.grise.profundizacion.file;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.List;
+
+@ExtendWith(MockitoExtension.class)
+public class FileTest {
+    
+    // Creamos un simulacro (mock) de FileUtils para no depender de su implementación real
+    @Mock
+    private FileUtils fileUtils;
+
+    // Inyectamos ese mock dentro de nuestra instancia de File
+    @InjectMocks
+    private File file;
+
+    @BeforeEach
+    public void setUp() {
+        // Mockito se encarga de la inicialización gracias a @ExtendWith
+        // Por defecto, file.type es null y content está vacío (por el constructor de File)
+    }
+
+    // 1. Prueba: addProperty lanza InvalidContentException si newcontent es null
+    @Test
+    public void testAddProperty_NullContent_ThrowsInvalidContentException() {
+        assertThrows(InvalidContentException.class, () -> {
+            file.addProperty(null);
+        });
+    }
+
+    // 2. Prueba: addProperty lanza WrongFileTypeException si el tipo es IMAGE
+    @Test
+    public void testAddProperty_ImageFileType_ThrowsWrongFileTypeException() {
+        file.setType(FileType.IMAGE);
+        char[] content = {'a', 'b'};
+        
+        assertThrows(WrongFileTypeException.class, () -> {
+            file.addProperty(content);
+        });
+    }
+
+    // 3. Prueba: addProperty añade correctamente el contenido si todo está bien
+    @Test
+    public void testAddProperty_ValidContent_AddsToContentList() throws Exception {
+        file.setType(FileType.PROPERTY);
+        char[] newContent = {'H', 'e', 'l', 'l', 'o'};
+        
+        file.addProperty(newContent);
+        
+        List<Character> savedContent = file.getContent();
+        assertEquals(5, savedContent.size(), "El tamaño del contenido debería ser 5");
+        assertEquals('H', savedContent.get(0), "El primer carácter debería ser 'H'");
+    }
+
+    // 4. Prueba: getCRC32 devuelve 0 si el contenido está vacío
+    @Test
+    public void testGetCRC32_EmptyContent_ReturnsZero() {
+        // El contenido está vacío por defecto al instanciar File
+        long crc = file.getCRC32();
+        assertEquals(0L, crc, "El CRC32 debería ser 0 para contenido vacío");
+    }
+
+    // 5. Prueba: getCRC32 llama a FileUtils y devuelve su resultado
+    @Test
+    public void testGetCRC32_NonEmptyContent_CallsFileUtils() throws Exception {
+        // Configuramos el escenario
+        file.setType(FileType.PROPERTY);
+        file.addProperty(new char[]{'A'});
+        
+        // Entrenamos al mock: cuando le pidan calcular CRC32, devuelve 12345L
+        when(fileUtils.calculateCRC32(any(byte[].class))).thenReturn(12345L);
+        
+        long result = file.getCRC32();
+        
+        // Verificamos que el resultado es el que devolvió el mock
+        assertEquals(12345L, result);
+        
+        // Verificamos que se llamó al método del mock una vez
+        verify(fileUtils, times(1)).calculateCRC32(any(byte[].class));
+    }
+
+    // 6. Prueba: getCRC32 convierte correctamente char a byte (byte menos significativo)
+    @Test
+    public void testGetCRC32_ContentConversion_UsesLeastSignificantByte() throws Exception {
+        file.setType(FileType.PROPERTY);
+        // Usamos un carácter que tenga datos en los bits superiores para probar la máscara 0xFF
+        // \u1234 -> hex 1234. El byte menos significativo es 34 (hex) = 52 (decimal)
+        char complexChar = '\u1234'; 
+        file.addProperty(new char[]{complexChar});
+        
+        // Ejecutamos el método
+        file.getCRC32();
+        
+        // Capturamos el argumento que se le pasó a FileUtils
+        org.mockito.ArgumentCaptor<byte[]> captor = org.mockito.ArgumentCaptor.forClass(byte[].class);
+        verify(fileUtils).calculateCRC32(captor.capture());
+        
+        byte[] passedBytes = captor.getValue();
+        assertEquals(1, passedBytes.length);
+        // Verificamos que se tomó solo el byte menos significativo (0x34)
+        assertEquals((byte)0x34, passedBytes[0], "Debería haber tomado solo el byte menos significativo");
+    }
+}
+
+```
+
+### Explicación de los Tests Implementados:
+
+1. **`testAddProperty_NullContent...`**: Verifica que se lance la excepción correcta si le pasamos `null`.
+2. **`testAddProperty_ImageFileType...`**: Verifica que si configuramos el tipo como `IMAGE`, intentar añadir texto falle.
+3. **`testAddProperty_ValidContent...`**: Verifica que el contenido se guarde realmente en la lista interna.
+4. **`testGetCRC32_EmptyContent...`**: Verifica la condición de borde donde el archivo está vacío (debe retornar 0).
+5. **`testGetCRC32_NonEmptyContent...`**: Utiliza **Mockito** para asegurar que tu clase `File` está delegando correctamente el cálculo a `FileUtils`.
+6. **`testGetCRC32_ContentConversion...`**: Esta es crítica según la especificación "formato PNG de 8 bits". Verifica que si metemos un carácter Unicode, tu código lo recorte correctamente a un byte antes de enviarlo a calcular.
+
+### Siguientes pasos:
+
+El flujo indica que el siguiente paso (Paso 8) es guardar la conversación de las pruebas.
+
+1. Ejecuta las pruebas en tu entorno (con `mvn test` o desde tu IDE) para asegurar que todo está en verde.
+2. Si todo funciona, deberías crear el archivo `conv_prueba.<ext>` y hacer el commit correspondiente.
+
+¿Deseas que te ayude con algo más antes de que cierres esta etapa?"
+
+Jordy:"Tengo error en la siguiente linea:"@ExtendWith(MockitoExtension.class)
+
+"
+este es el error :" MockitoExtension cannot be resolved to a type, Class<MockitoExtension> cannot be resolved to a type"
+
+e igualmente aqui:"import org.mockito.junit.jupiter.MockitoExtension;
+" Cuento con este error:"The import org.mockito.junit.jupiter cannot be resolved""
+
+
+LLM:"El error ocurre porque en tu archivo `pom.xml` incluiste `mockito-core`, pero falta la librería que conecta Mockito con JUnit 5 (que es donde vive `MockitoExtension`).
+
+`mockito-core` contiene la lógica de los mocks, pero `mockito-junit-jupiter` contiene la integración necesaria para usar `@ExtendWith`.
+
+### Solución
+
+Debes añadir la siguiente dependencia en tu archivo `pom.xml`, justo debajo de donde tienes `mockito-core`:
+
+```xml
+    <dependency>
+        <groupId>org.mockito</groupId>
+        <artifactId>mockito-junit-jupiter</artifactId>
+        <version>5.19.0</version>
+        <scope>test</scope>
+    </dependency>
+
+```
+
+**Pasos a seguir:**
+
+1. Abre tu archivo `pom.xml`.
+2. Copia y pega la dependencia de arriba dentro de la etiqueta `<dependencies>`.
+3. **Importante:** Guarda el archivo y **actualiza el proyecto Maven** (Click derecho en el proyecto -> Maven -> Update Project, o recarga los cambios en tu IDE) para que descargue la librería.
+
+Una vez hecho esto, los errores de importación en `FileTest.java` desaparecerán y podrás ejecutar las pruebas."
