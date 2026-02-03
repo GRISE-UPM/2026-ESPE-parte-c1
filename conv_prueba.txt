@@ -1,0 +1,30 @@
+Conversación con el LLM para la creación de pruebas unitarias JUnit
+Asignatura: Ingeniería del Software
+Parte C – Pruebas
+
+Usuario:
+Necesito ayuda para crear pruebas unitarias JUnit para la clase File.
+La clase tiene los métodos addProperty y getCRC32.
+
+LLM:
+Se deben crear pruebas para comprobar que addProperty añade correctamente
+el contenido cuando el tipo es PROPERTY y que lanza excepciones cuando el
+contenido es null o cuando el tipo del archivo es IMAGE.
+
+Usuario:
+¿Qué pruebas debo hacer para el método getCRC32?
+
+LLM:
+Se debe comprobar que el método devuelve 0 cuando el contenido está vacío.
+Además, se debe comprobar que devuelve el valor proporcionado por FileUtils
+cuando el contenido no está vacío, sin calcular realmente el CRC32.
+
+Usuario:
+¿Es suficiente con un smoke test?
+
+LLM:
+Un smoke test solo comprueba que el entorno funciona, pero no es suficiente.
+Es necesario añadir pruebas que validen el comportamiento de los métodos
+y el lanzamiento de excepciones.
+
+Fin de la conversación.
