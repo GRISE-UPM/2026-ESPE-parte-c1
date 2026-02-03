@@ -1,0 +1,153 @@
+Perfecto 👍 vamos con el punto 4: implementar el código según la especificación.
+Te lo explico qué hay que hacer y luego te dejo el código Java listo para que lo pegues en el proyecto.
+
+🔹 Punto 4 — ¿Qué te piden exactamente?
+
+Implementar la clase File según el documento de especificación.
+
+📌 Resumen rápido de la especificación
+
+La clase File:
+
+Representa un archivo del sistema
+
+Puede ser de tipo:
+
+PROPERTY
+
+IMAGE
+
+Tiene un atributo:
+
+ArrayList<Character> content;
+
+
+Al crearse:
+
+content debe estar vacío
+
+NO puede ser null
+
+🔹 Métodos que debes implementar
+1️⃣ addProperty(char[] newcontent)
+
+👉 Función: añadir un par clave=valor al contenido del archivo.
+
+Reglas obligatorias:
+
+Si newcontent == null → lanzar InvalidContentException
+
+Si el archivo es de tipo IMAGE → lanzar WrongFileTypeException
+
+Si todo es correcto → añadir cada carácter de newcontent a content
+
+2️⃣ getCRC32()
+
+👉 Función: calcular el CRC32 del contenido del archivo.
+
+Reglas:
+
+Si content está vacío → devolver 0
+
+Si no:
+
+Convertir ArrayList<Character> → byte[]
+
+Usar FileUtils.calculateCRC32(byte[])
+
+Devolver el resultado como long
+
+⚠️ Detalle importante
+Solo se usa el byte menos significativo del char:
+
+byte b = (byte) (c & 0xFF);
+
+🧩 Implementación completa en Java
+
+Esto cumple exactamente la especificación.
+
+import java.util.ArrayList;
+
+public class File {
+
+    public enum FileType {
+        PROPERTY,
+        IMAGE
+    }
+
+    private FileType type;
+    private ArrayList<Character> content;
+
+    public File(FileType type) {
+        this.type = type;
+        this.content = new ArrayList<>(); // vacío pero NO null
+    }
+
+    public void addProperty(char[] newcontent)
+            throws InvalidContentException, WrongFileTypeException {
+
+        if (newcontent == null) {
+            throw new InvalidContentException("El contenido no puede ser null");
+        }
+
+        if (type == FileType.IMAGE) {
+            throw new WrongFileTypeException("No se pueden añadir propiedades a un archivo IMAGE");
+        }
+
+        for (char c : newcontent) {
+            content.add(c);
+        }
+    }
+
+    public long getCRC32() {
+
+        if (content.isEmpty()) {
+            return 0;
+        }
+
+        byte[] bytes = new byte[content.size()];
+
+        for (int i = 0; i < content.size(); i++) {
+            char c = content.get(i);
+            bytes[i] = (byte) (c & 0xFF); // byte menos significativo
+        }
+
+        return FileUtils.calculateCRC32(bytes);
+    }
+}
+
+🧪 Excepciones (por si no existen aún)
+
+Si el proyecto no las trae ya, crea estas clases:
+
+public class InvalidContentException extends Exception {
+    public InvalidContentException(String message) {
+        super(message);
+    }
+}
+
+public class WrongFileTypeException extends Exception {
+    public WrongFileTypeException(String message) {
+        super(message);
+    }
+}
+
+✅ Qué hacer después (para seguir bien la práctica)
+
+Guarda los cambios
+
+Haz commit:
+
+git add .
+git commit -m "Implementa clase File según especificación"
+
+
+Luego vendrá:
+
+📄 conv_programacion.txt
+
+🧪 pruebas JUnit (punto 7)
+
+Si quieres, en el siguiente mensaje:
+👉 te hago las pruebas JUnit exactas que encajan con esta implementación
+👉 o te ayudo a redactar el archivo conv_programacion.txt como si fuera la conversación con el LLM 😄
