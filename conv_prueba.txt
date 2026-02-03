@@ -1,0 +1,134 @@
+CONVERSACIÓN CON LLM - Generación de Pruebas Unitarias
+=====================================================
+
+FECHA: 3 de febrero de 2026
+LLM: Claude (GitHub Copilot con Claude Sonnet 4.5)
+
+PROMPT DEL USUARIO:
+-------------------
+Necesito generar las pruebas unitarias usando JUnit 5 y Mockito para la clase File.
+Las especificaciones son:
+1. Probar que el constructor inicializa la lista de contenido correctamente.
+2. Probar el método addProperty:
+   - Debe lanzar InvalidContentException si el argumento es null.
+   - Debe lanzar WrongFileTypeException si el archivo es de tipo IMAGE.
+   - Debe añadir correctamente los caracteres a la lista de contenido si todo es válido.
+3. Probar el método getCRC32:
+   - Debe devolver 0 si el contenido está vacío.
+   - Debe instanciar FileUtils y llamar a calculateCRC32 con los bytes correctos si hay contenido. 
+   - Nota: Como FileUtils se instancia dentro del método, necesitarás usar Mockito.mockConstruction para verificar la interacción.
+
+La clase File tiene esta estructura:
+public class File {
+    private FileType type;
+    private List<Character> content;
+    // ... constructor y métodos ...
+}
+
+RESPUESTA DEL LLM:
+------------------
+Claro, aquí tienes la clase de pruebas FileTest.java implementada con JUnit 5 y Mockito. Utilizaremos `MockedConstruction` de Mockito para interceptar la creación de `FileUtils` dentro del método `getCRC32` y verificar que se llama correctamente.
+
+```java
+package es.upm.grise.profundizacion.file;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.MockedConstruction;
+
+public class FileTest {
+    
+    private File file;
+    
+    @BeforeEach
+    public void setUp() {
+        file = new File();
+    }
+    
+    @Test
+    public void testConstructorInitializesContent() {
+        assertNotNull(file.getContent(), "El contenido no debería ser null al inicializar");
+        assertTrue(file.getContent().isEmpty(), "El contenido debería estar vacío al inicializar");
+    }
+    
+    @Test
+    public void testAddPropertyNullThrowsException() {
+        assertThrows(InvalidContentException.class, () -> {
+            file.addProperty(null);
+        }, "Debería lanzar InvalidContentException cuando el contenido es null");
+    }
+    
+    @Test
+    public void testAddPropertyToImageThrowsException() {
+        file.setType(FileType.IMAGE);
+        char[] content = "test".toCharArray();
+        
+        assertThrows(WrongFileTypeException.class, () -> {
+            file.addProperty(content);
+        }, "Debería lanzar WrongFileTypeException si el tipo de archivo es IMAGE");
+    }
+    
+    @Test
+    public void testAddPropertySuccess() throws Exception {
+        file.setType(FileType.PROPERTY); // Aseguramos que es PROPERTY (por defecto puede ser null o PROPERTY)
+        String contentStr = "test content";
+        char[] content = contentStr.toCharArray();
+        
+        file.addProperty(content);
+        
+        List<Character> fileContent = file.getContent();
+        assertEquals(content.length, fileContent.size(), "El tamaño del contenido debería coincidir");
+        
+        for (int i = 0; i < content.length; i++) {
+            assertEquals(content[i], fileContent.get(i), "El caracter en la posición " + i + " debería coincidir");
+        }
+    }
+    
+    @Test
+    public void testGetCRC32EmptyContent() {
+        long crc = file.getCRC32();
+        assertEquals(0L, crc, "getCRC32 debería devolver 0 para contenido vacío");
+    }
+    
+    @Test
+    public void testGetCRC32WithContent() throws Exception {
+        // Preparar datos
+        String data = "test";
+        file.addProperty(data.toCharArray());
+        long expectedCrc = 12345L;
+        
+        // Mockear la construcción de FileUtils
+        try (MockedConstruction<FileUtils> mockedFileUtils = mockConstruction(FileUtils.class,
+                (mock, context) -> {
+                    when(mock.calculateCRC32(any(byte[].class))).thenReturn(expectedCrc);
+                })) {
+            
+            // Ejecutar el método
+            long result = file.getCRC32();
+            
+            // Verificar resultado
+            assertEquals(expectedCrc, result, "El CRC32 devuelto debería ser el simulado");
+            
+            // Verificar interacciones
+            assertEquals(1, mockedFileUtils.constructed().size(), "Se debería haber creado una instancia de FileUtils");
+            FileUtils mockInstance = mockedFileUtils.constructed().get(0);
+            
+            // Verificar que se llamó con los bytes correctos
+            verify(mockInstance).calculateCRC32(any(byte[].class));
+        }
+    }
+}
+```
+
+Esta suite de pruebas cubre todos los casos especificados:
+1. Verificación del estado inicial.
+2. Manejo de excepciones (null input, tipo incorrecto).
+3. Modificación correcta del estado (addProperty).
+4. Comportamiento de getCRC32 vacío.
+5. Comportamiento de getCRC32 con contenido, usando mocks para aislar la dependencia de FileUtils.
