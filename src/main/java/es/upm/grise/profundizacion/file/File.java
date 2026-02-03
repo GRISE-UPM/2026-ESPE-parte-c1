@@ -1,5 +1,6 @@
 package es.upm.grise.profundizacion.file;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class File {
@@ -11,24 +12,45 @@ public class File {
 	 * Constructor
 	 */
     public File() {
-        
+        this.content = new ArrayList<>();
     }
 
 	/*
 	 * Method to code / test
 	 */
-    public void addProperty(char[] content) {
+    public void addProperty(char[] newcontent) {
+		if (newcontent == null) {
+			throw new InvalidContentException();
+		}
 
+		if (this.type == FileType.IMAGE) {
+			throw new WrongFileTypeException();
+		}
+
+		for (char c : newcontent) {
+			content.add(c);
+		}
     }
 
 	/*
 	 * Method to code / test
 	 */
-    public long getCRC32() {
-    	
-        return 0L;
-        
-    }
+	public long getCRC32() {
+
+		if (content.isEmpty()) {
+			return 0L;
+		}
+
+		byte[] bytes = new byte[content.size()];
+
+		for (int i = 0; i < content.size(); i++) {
+			// Solo el byte menos significativo (0–255)
+			bytes[i] = (byte) (content.get(i) & 0xFF);
+		}
+
+		FileUtils utils = new FileUtils();
+		return utils.calculateCRC32(bytes);
+	}
     
     
 	/*
